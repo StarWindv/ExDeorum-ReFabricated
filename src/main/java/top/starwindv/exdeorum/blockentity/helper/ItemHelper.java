@@ -134,6 +134,11 @@ public class ItemHelper extends ItemStackHandler implements Container {
         }
 
         @Override
+        public boolean mayPlace(ItemStack stack) {
+            return ItemHelper.this.isItemValid(getContainerSlot(), stack);
+        }
+
+        @Override
         public ItemStack remove(int amount) {
             return ItemHelper.this.takeOutItem(getContainerSlot(), amount, false);
         }

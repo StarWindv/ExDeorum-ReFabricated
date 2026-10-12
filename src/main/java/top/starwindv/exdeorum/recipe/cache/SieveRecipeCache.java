@@ -58,6 +58,19 @@ public class SieveRecipeCache<T extends SieveRecipe> {
         return meshCache == null ? List.of() : meshCache.getRecipes(input);
     }
 
+    // Whether any mesh has a recipe for this input, ignoring which mesh is installed
+    public boolean hasRecipeForAnyMesh(ItemStack input) {
+        if (this.meshCaches == null) {
+            buildRecipes();
+        }
+        for (var meshCache : this.meshCaches.values()) {
+            if (meshCache.containsInput(input)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void buildRecipes() {
         // Group recipes based on their mesh
         var tempMap = new HashMap<Item, List<T>>();
@@ -96,6 +109,10 @@ public class SieveRecipeCache<T extends SieveRecipe> {
         public List<T> getRecipes(ItemStack input) {
             var result = this.simpleRecipes.get(input.getItem());
             return result == null ? List.of() : result;
+        }
+
+        public boolean containsInput(ItemStack input) {
+            return this.simpleRecipes.containsKey(input.getItem());
         }
     }
 }

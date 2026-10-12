@@ -236,6 +236,11 @@ public final class RecipeUtil {
         return sieveRecipeCache.getRecipe(mesh, item);
     }
 
+    /** Whether any mesh can sieve this item, regardless of which mesh is currently installed. */
+    public static boolean isSieveableInput(ItemStack item) {
+        return sieveRecipeCache != null && sieveRecipeCache.hasRecipeForAnyMesh(item);
+    }
+
     public static List<CompressedSieveRecipe> getCompressedSieveRecipes(Item mesh, ItemStack item) {
         return compressedSieveRecipeCache.getRecipe(mesh, item);
     }

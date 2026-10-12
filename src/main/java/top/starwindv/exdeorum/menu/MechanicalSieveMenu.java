@@ -31,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import top.starwindv.exdeorum.ExDeorum;
 import top.starwindv.exdeorum.blockentity.MechanicalSieveBlockEntity;
 import top.starwindv.exdeorum.registry.EMenus;
+import top.starwindv.exdeorum.recipe.RecipeUtil;
 
 public class MechanicalSieveMenu extends AbstractMachineMenu<MechanicalSieveBlockEntity> {
     private static final Identifier EMPTY_SLOT_MESH = ExDeorum.loc("container/slot/empty_slot_mesh");
@@ -73,7 +74,7 @@ public class MechanicalSieveMenu extends AbstractMachineMenu<MechanicalSieveBloc
                 if (!moveItemStackTo(clickedStack, NUM_SLOTS, NUM_SLOTS + PLAYER_SLOTS, false)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (this.machine.getLogic().isValidInput(clickedStack)) { // attempting to move into input slot
+            } else if (RecipeUtil.isSieveableInput(clickedStack)) { // attempting to move into input slot
                 if (!moveItemStackTo(clickedStack, 0, 1, false)) {
                     return ItemStack.EMPTY;
                 }

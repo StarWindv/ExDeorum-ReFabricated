@@ -59,6 +59,10 @@ public class ItemStackHandler {
         }
         validateSlotIndex(slot);
 
+        if (!isItemValid(slot, stack)) {
+            return stack;
+        }
+
         var existing = this.stacks.get(slot);
         int limit = getStackLimit(slot, stack);
 
