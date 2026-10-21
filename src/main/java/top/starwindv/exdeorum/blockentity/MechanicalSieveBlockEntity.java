@@ -90,7 +90,8 @@ public class MechanicalSieveBlockEntity extends AbstractMachineBlockEntity<Mecha
 
     @Override
     protected void runMachineTick() {
-        this.logic.sift(0.01f, Long.MAX_VALUE);
+        // Overclocker upgrades raise the per-tick sifting increment
+        this.logic.sift((float) (0.01f * getSpeedMultiplier()), Long.MAX_VALUE);
     }
 
     @Override

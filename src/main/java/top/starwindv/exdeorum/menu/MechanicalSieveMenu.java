@@ -30,6 +30,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import top.starwindv.exdeorum.ExDeorum;
 import top.starwindv.exdeorum.blockentity.MechanicalSieveBlockEntity;
+import top.starwindv.exdeorum.compat.UpgradeInterop;
 import top.starwindv.exdeorum.registry.EMenus;
 import top.starwindv.exdeorum.recipe.RecipeUtil;
 
@@ -55,6 +56,8 @@ public class MechanicalSieveMenu extends AbstractMachineMenu<MechanicalSieveBloc
             }
         }
         addPlayerSlots(playerInventory, 91);
+        // Upgrade column last, so the shift-click index math above is unaffected
+        addUpgradeSlots(sieve);
     }
 
     @Override
@@ -65,6 +68,34 @@ public class MechanicalSieveMenu extends AbstractMachineMenu<MechanicalSieveBloc
         if (slot.hasItem()) {
             var clickedStack = slot.getItem();
             stack = clickedStack.copy();
+
+            // Upgrade column sits after the player slots; route upgrades in and out of it, then
+            // return, so this never falls through into the legacy input/output chain below.
+            if (UpgradeInterop.isLoaded()) {
+                int upgradeStart = NUM_SLOTS + PLAYER_SLOTS;
+                boolean moved;
+
+                if (clickedSlot >= upgradeStart) { // moving out of an upgrade slot
+                    moved = moveItemStackTo(clickedStack, NUM_SLOTS, NUM_SLOTS + PLAYER_SLOTS, false);
+                } else if (UpgradeInterop.isUpgrade(clickedStack)) { // attempting to move into the upgrade column
+                    moved = moveItemStackTo(clickedStack, upgradeStart, upgradeStart + UpgradeInterop.UPGRADE_SLOT_COUNT, false);
+                } else {
+                    moved = false;
+                }
+
+                if (clickedSlot >= upgradeStart || UpgradeInterop.isUpgrade(stack)) {
+                    if (!moved) {
+                        return ItemStack.EMPTY;
+                    }
+                    if (clickedStack.isEmpty()) {
+                        slot.set(ItemStack.EMPTY);
+                    }
+                    slot.setChanged();
+                    slot.onTake(player, clickedStack);
+                    broadcastChanges();
+                    return stack;
+                }
+            }
 
             if (clickedSlot > 1 && clickedSlot < NUM_SLOTS) { // moving out of output slots
                 if (!moveItemStackTo(clickedStack, NUM_SLOTS, PLAYER_SLOTS + NUM_SLOTS, true)) {

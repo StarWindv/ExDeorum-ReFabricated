@@ -32,6 +32,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import org.jetbrains.annotations.Nullable;
 import top.starwindv.exdeorum.blockentity.AbstractMachineBlockEntity;
+import top.starwindv.exdeorum.compat.UpgradeInterop;
 import top.starwindv.exdeorum.network.NetworkHandler;
 
 public abstract class AbstractMachineMenu<M extends AbstractMachineBlockEntity<M>> extends AbstractContainerMenu {
@@ -42,12 +43,21 @@ public abstract class AbstractMachineMenu<M extends AbstractMachineBlockEntity<M
     public final M machine;
 
     public int prevEnergy;
+    // The machine's max buffer, which Energy Storage upgrades raise above the base config value.
+    // Synced so the client energy bar renders against the real capacity, not the config default.
+    public int prevMaxEnergy;
 
     protected AbstractMachineMenu(MenuType<?> pMenuType, int pContainerId, Inventory playerInventory, M machine) {
         super(pMenuType, pContainerId);
 
         this.machine = machine;
-
+        // prevEnergy and prevMaxEnergy are deliberately left at 0 here. The server must see them as
+        // "not yet sent" so syncProperties() diffs against the real values and pushes them on open.
+        // Initializing prevMaxEnergy to the server's (already upgrade-inflated) max would make that
+        // diff always false, so property 1 would never be sent, and the client would render the bar
+        // against its own base capacity while prevEnergy reflects the upgraded charge — overflowing
+        // the fill above the bar. The client also cannot derive the upgraded max itself, since
+        // recomputeUpgrades() only runs in the server ticker.
         if (playerInventory.player instanceof ServerPlayer serverPlayer) {
             this.player = serverPlayer;
         } else {
@@ -77,10 +87,25 @@ public abstract class AbstractMachineMenu<M extends AbstractMachineBlockEntity<M
         }
     }
 
+    /**
+     * Adds the Tech Reborn upgrade column to the left of the machine GUI, at the same coordinates
+     * their own machines use (x = -18, first slot y = 12). No-op unless Reborn Core is present.
+     */
+    protected final void addUpgradeSlots(M machine) {
+        if (!UpgradeInterop.isLoaded()) {
+            return;
+        }
+        for (int i = 0; i < UpgradeInterop.UPGRADE_SLOT_COUNT; ++i) {
+            addSlot(machine.upgradeInventory.createSlot(i, -18, 12 + i * 18));
+        }
+    }
+
     // When the server sends a menu property message, the client handles the synced property here.
     public void setClientProperty(int index, int value) {
         if (index == 0) {
             this.prevEnergy = value;
+        } else if (index == 1) {
+            this.prevMaxEnergy = value;
         }
     }
 
@@ -107,6 +132,11 @@ public abstract class AbstractMachineMenu<M extends AbstractMachineBlockEntity<M
             this.prevEnergy = this.machine.energy.getEnergyStored();
 
             NetworkHandler.sendMenuProperty(player, this.containerId, 0, this.prevEnergy);
+        }
+        if (this.prevMaxEnergy != this.machine.energy.getMaxEnergyStored()) {
+            this.prevMaxEnergy = this.machine.energy.getMaxEnergyStored();
+
+            NetworkHandler.sendMenuProperty(player, this.containerId, 1, this.prevMaxEnergy);
         }
     }
 

@@ -151,7 +151,8 @@ public class MechanicalHammerBlockEntity extends AbstractMachineBlockEntity<Mech
         var input = this.inventory.getStackInSlot(INPUT_SLOT);
 
         if (!input.isEmpty()) {
-            this.progress += (int) (PROGRESS_INTERVAL * this.efficiency);
+            // Overclocker upgrades raise the per-tick progress, matching the sieve
+            this.progress += (int) (PROGRESS_INTERVAL * this.efficiency * getSpeedMultiplier());
 
             if (this.progress >= TOTAL_PROGRESS) {
                 var recipe = canFitResultIntoOutput(input);

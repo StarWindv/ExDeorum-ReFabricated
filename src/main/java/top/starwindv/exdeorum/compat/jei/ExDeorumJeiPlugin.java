@@ -49,10 +49,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jetbrains.annotations.Nullable;
 import top.starwindv.exdeorum.registry.DeferredHolder;
 import top.starwindv.exdeorum.ExDeorum;
 import top.starwindv.exdeorum.client.screen.MechanicalHammerScreen;
 import top.starwindv.exdeorum.client.screen.MechanicalSieveScreen;
+import top.starwindv.exdeorum.client.screen.RedstoneControlWidget;
 import top.starwindv.exdeorum.compat.CompatUtil;
 import top.starwindv.exdeorum.compat.ModIds;
 import top.starwindv.exdeorum.compat.XeiSieveRecipe;
@@ -284,11 +286,12 @@ public class ExDeorumJeiPlugin implements IModPlugin {
 
             @Override
             public List<Rect2i> getGuiExtraAreas(MechanicalSieveScreen containerScreen) {
-                var widget = containerScreen.getRedstoneControlWidget();
-                if (widget != null) {
-                    return widget.getJeiBounds();
+                var bounds = new ArrayList<>(guiExtraAreas(containerScreen.getRedstoneControlWidget()));
+                var upgradeColumn = containerScreen.getUpgradeColumnBounds();
+                if (upgradeColumn != null) {
+                    bounds.add(upgradeColumn);
                 }
-                return List.of();
+                return bounds;
             }
         });
         registration.addGuiContainerHandler(MechanicalHammerScreen.class, new IGuiContainerHandler<>() {
@@ -300,13 +303,22 @@ public class ExDeorumJeiPlugin implements IModPlugin {
 
             @Override
             public List<Rect2i> getGuiExtraAreas(MechanicalHammerScreen containerScreen) {
-                var widget = containerScreen.getRedstoneControlWidget();
-                if (widget != null) {
-                    return widget.getJeiBounds();
+                var bounds = new ArrayList<>(guiExtraAreas(containerScreen.getRedstoneControlWidget()));
+                var upgradeColumn = containerScreen.getUpgradeColumnBounds();
+                if (upgradeColumn != null) {
+                    bounds.add(upgradeColumn);
                 }
-                return List.of();
+                return bounds;
             }
         });
+    }
+
+    // The redstone control widget only reports bounds once laid out; guard the nullable widget.
+    private static List<Rect2i> guiExtraAreas(@Nullable RedstoneControlWidget widget) {
+        if (widget == null) {
+            return List.of();
+        }
+        return widget.getJeiBounds();
     }
 
     private static <C extends RecipeInput, T extends Recipe<C>> void addRecipes(IRecipeRegistration registration, IRecipeType<T> category, Supplier<net.minecraft.world.item.crafting.RecipeType<T>> type) {

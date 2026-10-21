@@ -126,6 +126,10 @@ public class EConfig {
         public final ModConfigSpec.IntValue mechanicalHammerEnergyStorage;
         public final ModConfigSpec.IntValue mechanicalHammerEnergyConsumption;
         public final ModConfigSpec.IntValue sieveIntervalTicks;
+        // Tech Reborn upgrade tuning, only used when Reborn Core is present (see UpgradeInterop)
+        public final ModConfigSpec.DoubleValue upgradeOverclockerSpeed;
+        public final ModConfigSpec.DoubleValue upgradeOverclockerPower;
+        public final ModConfigSpec.IntValue upgradeEnergyStorageAmount;
         public final ModConfigSpec.BooleanValue barrelsCollectRainWater;
         public final ModConfigSpec.BooleanValue cruciblesCollectRainWater;
 
@@ -186,6 +190,17 @@ public class EConfig {
             this.sieveIntervalTicks = builder
                     .comment("The minimum number of ticks a player must wait between two sifting operations. Only affects sifting by hand. 0 means no limit.")
                     .defineInRange("sieve_interval", 1, 0, Integer.MAX_VALUE);
+            // Matches Tech Reborn's overclocker semantics: speed multiplier is additive and capped,
+            // power multiplier compounds per upgrade (so EU/t grows faster than the machine does).
+            this.upgradeOverclockerSpeed = builder
+                    .comment("The fraction of its base speed each Overclocker Upgrade adds to a machine, matching Tech Reborn's overclocker behavior.")
+                    .defineInRange("upgrade_overclocker_speed", 0.25d, 0.0d, 1.0d);
+            this.upgradeOverclockerPower = builder
+                    .comment("The fraction of its base power cost each Overclocker Upgrade adds to a machine, matching Tech Reborn's overclocker behavior.")
+                    .defineInRange("upgrade_overclocker_power", 0.75d, 0.0d, 10.0d);
+            this.upgradeEnergyStorageAmount = builder
+                    .comment("The amount of extra energy (E) each Energy Storage Upgrade adds to a machine's buffer, matching Tech Reborn's energy storage behavior.")
+                    .defineInRange("upgrade_energy_storage", 40_000, 0, Integer.MAX_VALUE);
             this.barrelsCollectRainWater = builder
                     .comment("Whether barrels fill up with rain water while it is raining and the barrel is exposed to the sky.")
                     .define("barrels_collect_rain_water", true);

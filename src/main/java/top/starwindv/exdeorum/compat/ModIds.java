@@ -79,4 +79,6 @@ public class ModIds {
     public static final String RUSTIC_DELIGHT = "rusticdelight";
     public static final String UBES_DELIGHT = "ubesdelight";
     public static final String TECHREBORN = "techreborn";
+    // TechReborn depends on RebornCore, which provides the IUpgrade API the machines hook into
+    public static final String REBORNCORE = "reborncore";
 }

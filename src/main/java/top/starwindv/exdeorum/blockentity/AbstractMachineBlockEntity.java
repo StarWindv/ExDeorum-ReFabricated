@@ -41,14 +41,25 @@ import org.jetbrains.annotations.Nullable;
 import top.starwindv.exdeorum.blockentity.helper.EnergyHelper;
 import top.starwindv.exdeorum.blockentity.helper.ItemHelper;
 import top.starwindv.exdeorum.client.screen.RedstoneControlWidget;
+import top.starwindv.exdeorum.compat.UpgradeInterop;
+import top.starwindv.exdeorum.config.EConfig;
 import top.starwindv.exdeorum.menu.MachineData;
 import top.starwindv.exdeorum.transfer.RebornEnergyInterop;
 
 import java.util.function.Function;
 
 public abstract class AbstractMachineBlockEntity<M extends AbstractMachineBlockEntity<M>> extends EBlockEntity implements ExtendedMenuProvider<MachineData> {
+    // Mirrors Tech Reborn's SPEED_CAP: the additive speed multiplier never reaches 1.0, so the
+    // machine always takes at least one tick per operation.
+    private static final double SPEED_CAP = 0.99d;
+
     public final ItemHelper inventory;
     public final EnergyHelper energy;
+    // Tech Reborn upgrade column. Only populated when Reborn Core is present; empty otherwise.
+    public final ItemHelper upgradeInventory;
+    // Speed is additive and capped (like TR), power compounds per upgrade (like TR).
+    private double speedMultiplier = 0.0d;
+    private double powerMultiplier = 0.0d;
     protected int redstoneMode;
     // not saved to NBT
     protected boolean hasRedstonePower;
@@ -63,7 +74,63 @@ public abstract class AbstractMachineBlockEntity<M extends AbstractMachineBlockE
 
         this.inventory = inventory.apply((M) this);
         this.energy = new EnergyHelper(maxEnergy);
+        this.upgradeInventory = new ItemHelper(UpgradeInterop.UPGRADE_SLOT_COUNT) {
+            @Override
+            public boolean isItemValid(int slot, net.minecraft.world.item.ItemStack stack) {
+                return UpgradeInterop.isUpgrade(stack);
+            }
+
+            // One upgrade per slot. Vanilla's Slot.getMaxStackSize() reads the container's
+            // getMaxStackSize(), so this is what actually caps GUI stacking to 1. (getSlotLimit
+            // only feeds insertItem/automation, not the click path.)
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
+        };
     }
+
+    /**
+     * Recomputes the speed and power multipliers from the upgrade inventory, and the extra energy
+     * buffer from Energy Storage upgrades. Called at the start of every server tick, so inserting
+     * or removing an upgrade takes effect immediately without an update packet.
+     */
+    protected void recomputeUpgrades() {
+        this.speedMultiplier = 0.0d;
+        this.powerMultiplier = 0.0d;
+        int extraCapacity = 0;
+
+        for (int i = 0; i < this.upgradeInventory.getSlots(); ++i) {
+            var stack = this.upgradeInventory.getStackInSlot(i);
+
+            if (UpgradeInterop.isOverclocker(stack)) {
+                // Additive and capped, exactly like Tech Reborn's addSpeedMultiplier
+                this.speedMultiplier = Math.min(this.speedMultiplier + EConfig.SERVER.upgradeOverclockerSpeed.get(), SPEED_CAP);
+                // powerMultiplier is stored as a delta above the base 1.0, and getEffectiveEnergy
+                // Consumption scales by (1 + delta). Tech Reborn multiplies the absolute value by
+                // (1 + amount) per upgrade, so in delta form: (1 + delta) * (1 + amount) - 1.
+                this.powerMultiplier = (1.0d + this.powerMultiplier) * (1.0d + EConfig.SERVER.upgradeOverclockerPower.get()) - 1.0d;
+            } else if (UpgradeInterop.isEnergyStorage(stack)) {
+                extraCapacity += EConfig.SERVER.upgradeEnergyStorageAmount.get();
+            }
+        }
+
+        this.energy.setExtraCapacity(extraCapacity);
+    }
+
+    /**
+     * The factor by which this machine processes faster thanks to Overclocker upgrades. 1.0 means
+     * no upgrade; scales the per-tick progress of whatever the machine is doing.
+     */
+    public double getSpeedMultiplier() {
+        return 1.0d / (1.0d - this.speedMultiplier);
+    }
+
+    /** The energy cost of the next tick, scaled by Overclocker upgrades. */
+    public int getEffectiveEnergyConsumption() {
+        return (int) Math.round(this.getEnergyConsumption() * (1.0d + this.powerMultiplier));
+    }
+
 
     /**
      * This machine's energy as seen through the TeamReborn energy API. One adapter per
@@ -82,6 +149,7 @@ public abstract class AbstractMachineBlockEntity<M extends AbstractMachineBlockE
         super.saveAdditional(output);
 
         this.inventory.serialize(output.child("inventory"));
+        this.upgradeInventory.serialize(output.child("upgrades"));
         output.putInt("energy", this.energy.getEnergyStored());
         output.putInt("redstoneMode", this.redstoneMode);
     }
@@ -91,6 +159,7 @@ public abstract class AbstractMachineBlockEntity<M extends AbstractMachineBlockE
         super.loadAdditional(input);
 
         this.inventory.deserialize(input.childOrEmpty("inventory"));
+        this.upgradeInventory.deserialize(input.childOrEmpty("upgrades"));
         this.energy.setStoredEnergy(input.getIntOr("energy", 0));
         this.redstoneMode = Mth.clamp(input.getIntOr("redstoneMode", 0), 0, 2);
     }
@@ -157,8 +226,12 @@ public abstract class AbstractMachineBlockEntity<M extends AbstractMachineBlockE
     public static class ServerTicker<M extends AbstractMachineBlockEntity<M>> implements BlockEntityTicker<M> {
         @Override
         public void tick(Level level, BlockPos pos, BlockState state, M machine) {
+            // Re-derive speed/power/capacity from the upgrade inventory before doing any work, so
+            // slot changes apply on the very next tick with no update packet.
+            machine.recomputeUpgrades();
+
             if (machine.redstoneMode == RedstoneControlWidget.REDSTONE_MODE_IGNORED || ((machine.redstoneMode == RedstoneControlWidget.REDSTONE_MODE_UNPOWERED)) != machine.hasRedstonePower) {
-                var energyConsumption = machine.getEnergyConsumption();
+                var energyConsumption = machine.getEffectiveEnergyConsumption();
 
                 if (machine.energy.getEnergyStored() >= energyConsumption) {
                     if (!machine.isRunning()) {

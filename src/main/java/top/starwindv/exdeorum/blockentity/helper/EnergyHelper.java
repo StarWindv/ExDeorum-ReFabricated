@@ -33,6 +33,10 @@ public class EnergyHelper {
     protected int capacity;
     protected int maxReceive;
     protected int maxExtract;
+    // Extra capacity granted by Energy Storage upgrades, recomputed each tick from the upgrade
+    // inventory. Kept separate from the base config capacity so the model is unchanged when no
+    // Tech Reborn upgrades are present.
+    private int extraCapacity;
 
     public EnergyHelper(int capacity) {
         this(capacity, capacity, capacity);
@@ -49,7 +53,7 @@ public class EnergyHelper {
     }
 
     public int receiveEnergy(int toReceive, boolean simulate) {
-        int energyReceived = Math.min(this.capacity - this.energy, Math.min(this.maxReceive, toReceive));
+        int energyReceived = Math.min(this.getMaxEnergyStored() - this.energy, Math.min(this.maxReceive, toReceive));
 
         if (!simulate) {
             this.energy += energyReceived;
@@ -73,7 +77,17 @@ public class EnergyHelper {
     }
 
     public int getMaxEnergyStored() {
-        return this.capacity;
+        return this.capacity + this.extraCapacity;
+    }
+
+    /** Applies the extra capacity from Energy Storage upgrades, clamping stored energy down if the
+     * buffer shrank (e.g. an upgrade was removed). */
+    public void setExtraCapacity(int extraCapacity) {
+        this.extraCapacity = extraCapacity;
+
+        if (this.energy > this.getMaxEnergyStored()) {
+            this.energy = this.getMaxEnergyStored();
+        }
     }
 
     public boolean canExtract() {

@@ -52,8 +52,12 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.crafting.PlacementInfo;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.Level;
 import top.starwindv.exdeorum.compat.PreferredOres;
 import top.starwindv.exdeorum.registry.ERecipeSerializers;
@@ -122,6 +126,18 @@ public class OreChunkRecipe implements CraftingRecipe {
     @Override
     public PlacementInfo placementInfo() {
         return PlacementInfo.create(getIngredients());
+    }
+
+    /**
+     * The vanilla recipe book is fed by {@code RecipeManager.unpackRecipeInfo()}, which only creates
+     * entries for the displays returned here. Without this override the recipe book never learns
+     * about the 2x2 -> ore block recipe (JEI/EMI are unaffected, they index the recipe directly).
+     * The result is a tag-based display so it resolves to the preferred ore on the client side.
+     */
+    @Override
+    public List<RecipeDisplay> display() {
+        SlotDisplay chunk = this.oreChunk.display();
+        return List.of(new ShapedCraftingRecipeDisplay(2, 2, List.of(chunk, chunk, chunk, chunk), new SlotDisplay.TagSlotDisplay(this.ore), new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE)));
     }
 
     @Override
