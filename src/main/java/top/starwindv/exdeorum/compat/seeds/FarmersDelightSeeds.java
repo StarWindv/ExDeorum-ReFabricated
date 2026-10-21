@@ -24,7 +24,9 @@ record FarmersDelightSeeds() implements ModSeeds {
     public void register(Collector collector) {
         collector.seedFromDirt(modId(), "cabbage_seeds");
         collector.seedFromDirt(modId(), "tomato_seeds");
+
         // Planted directly as the grain, like vanilla carrots
         collector.seedFromDirt(modId(), "rice");
+        collector.seedFromDirt(modId(), "onion");
     }
 }
